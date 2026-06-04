@@ -1,0 +1,71 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../core/config/firebase_config.dart';
+import '../../features/auth/data/datasources/fake_auth_repository.dart';
+import '../../features/auth/data/datasources/firebase_auth_repository.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/domain/entities/user.dart' as user_entity;
+import '../../features/vehicles/data/datasources/firebase_vehicle_repository.dart';
+import '../../features/vehicles/domain/repositories/vehicle_repository.dart';
+import '../../features/fuel_entries/data/datasources/firebase_fuel_entry_repository.dart';
+import '../../features/fuel_entries/domain/repositories/fuel_entry_repository.dart';
+import '../../features/maintenance/data/datasources/firebase_maintenance_repository.dart';
+import '../../features/maintenance/domain/repositories/maintenance_repository.dart';
+
+// Firebase instances
+final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
+  return FirebaseAuth.instance;
+});
+
+final firebaseFirestoreProvider = Provider<FirebaseFirestore>((ref) {
+  return FirebaseFirestore.instance;
+});
+
+// Repository providers
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  if (FirebaseConfig.isConfigured) {
+    return FirebaseAuthRepository(
+      firebaseAuth: ref.watch(firebaseAuthProvider),
+      firestore: ref.watch(firebaseFirestoreProvider),
+    );
+  }
+
+  return FakeAuthRepository();
+});
+
+final vehicleRepositoryProvider = Provider<VehicleRepository>((ref) {
+  return FirebaseVehicleRepository(
+    firestore: ref.watch(firebaseFirestoreProvider),
+  );
+});
+
+final fuelEntryRepositoryProvider = Provider<FuelEntryRepository>((ref) {
+  return FirebaseFuelEntryRepository(
+    firestore: ref.watch(firebaseFirestoreProvider),
+  );
+});
+
+final maintenanceRepositoryProvider = Provider<MaintenanceRepository>((ref) {
+  return FirebaseMaintenanceRepository(
+    firestore: ref.watch(firebaseFirestoreProvider),
+  );
+});
+
+// Auth state provider
+final authStateProvider = StreamProvider<user_entity.User?>((ref) {
+  final authRepository = ref.watch(authRepositoryProvider);
+  return authRepository.authStateChanges();
+});
+
+// Current user provider
+final currentUserProvider = FutureProvider<user_entity.User?>((ref) async {
+  final authRepository = ref.watch(authRepositoryProvider);
+  return authRepository.getCurrentUser();
+});
+
+// Auth loading state
+final authLoadingProvider = StateProvider<bool>((ref) {
+  return false;
+});
