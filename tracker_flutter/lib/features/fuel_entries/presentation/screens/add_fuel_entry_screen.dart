@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../features/fuel_entries/domain/entities/fuel_entry.dart';
 import '../../../../shared/providers/providers.dart';
+import '../../../../shared/providers/usecase_providers.dart';
 import '../../../../shared/widgets/custom_widgets.dart';
 
 class AddFuelEntryScreen extends ConsumerStatefulWidget {
@@ -59,8 +60,7 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
     });
 
     try {
-      final authRepository = ref.read(authRepositoryProvider);
-      final currentUser = await authRepository.getCurrentUser();
+      final currentUser = await ref.read(currentUserProvider.future);
       if (currentUser == null) {
         throw Exception('User not authenticated');
       }
@@ -84,8 +84,8 @@ class _AddFuelEntryScreenState extends ConsumerState<AddFuelEntryScreen> {
         updatedAt: DateTime.now(),
       );
 
-      final repository = ref.read(fuelEntryRepositoryProvider);
-      await repository.addFuelEntry(fuelEntry);
+      final addFuelEntryUseCase = ref.read(addFuelEntryUseCaseProvider);
+      await addFuelEntryUseCase.execute(fuelEntry);
 
       if (mounted) {
         SuccessSnackbar.show(context, 'Fuel entry added successfully');

@@ -63,7 +63,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
           floatingActionButton: FloatingActionButton(
             onPressed: () {
-              context.goNamed(AppRoute.addVehicle.name);
+              context.pushNamed(AppRoute.addVehicle.name);
             },
             child: const Icon(Icons.add),
           ),
@@ -91,6 +91,9 @@ class DashboardContent extends ConsumerWidget {
 
     return dashboardData.when(
       data: (data) {
+        // Handle 70% gas / 30% maintenance repartition display if needed
+        // The data already contains fuelExpenses and maintenanceExpenses
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -99,7 +102,7 @@ class DashboardContent extends ConsumerWidget {
               children: [
                 Expanded(
                   child: _StatCard(
-                    title: 'This Month Expenses',
+                    title: 'Total Expenses (Month)',
                     value: '\$${data.totalExpenses.toStringAsFixed(2)}',
                     color: Colors.blue,
                   ),
@@ -116,13 +119,58 @@ class DashboardContent extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // Expense breakdown
+            // Expense breakdown (Repartition)
             if (data.totalExpenses > 0)
               _ExpenseBreakdown(
                 fuelExpenses: data.fuelExpenses,
                 maintenanceExpenses: data.maintenanceExpenses,
                 fuelPercentage: data.fuelPercentage,
                 maintenancePercentage: data.maintenancePercentage,
+              ),
+            const SizedBox(height: 24),
+
+            // Fuel Consumption by Vehicle (Liters and Amount)
+            const Text(
+              'Fuel Consumption (This Month)',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (data.vehicles.isEmpty)
+              const Center(child: Text('No vehicles data available'))
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: data.vehicles.length,
+                itemBuilder: (context, index) {
+                  final vehicle = data.vehicles[index];
+                  final stats = data.vehicleStats[vehicle.id];
+                  if (stats == null) return const SizedBox.shrink();
+
+                  return Card(
+                    child: ListTile(
+                      title: Text('${vehicle.make} ${vehicle.model}'),
+                      subtitle: Text(vehicle.licensePlate),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${stats.monthlyFuelLiters.toStringAsFixed(1)} L',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            '\$${stats.monthlyFuelCost.toStringAsFixed(2)}',
+                            style: const TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             const SizedBox(height: 24),
 
@@ -171,7 +219,7 @@ class DashboardContent extends ConsumerWidget {
                 title: 'Add Vehicle',
                 description: 'Register a new vehicle for the fleet.',
                 icon: Icons.add_business,
-                onTap: () => context.goNamed(AppRoute.addVehicle.name),
+                onTap: () => context.pushNamed(AppRoute.addVehicle.name),
               ),
               const SizedBox(height: 16),
             ] else ...[

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../shared/providers/providers.dart';
+import '../../../../shared/providers/usecase_providers.dart';
 import '../../../../shared/widgets/custom_widgets.dart';
 import '../../domain/entities/vehicle.dart';
 import '../../../../core/utils/validators.dart';
@@ -19,12 +21,8 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
   final _makeController = TextEditingController();
   final _modelController = TextEditingController();
   final _licensePlateController = TextEditingController();
-  final _registrationNumberController = TextEditingController();
   final _yearController = TextEditingController();
-  final _odometerController = TextEditingController();
-  final _tankCapacityController = TextEditingController();
 
-  String _selectedFuelType = 'Diesel';
   bool _isLoading = false;
 
   @override
@@ -32,10 +30,7 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
     _makeController.dispose();
     _modelController.dispose();
     _licensePlateController.dispose();
-    _registrationNumberController.dispose();
     _yearController.dispose();
-    _odometerController.dispose();
-    _tankCapacityController.dispose();
     super.dispose();
   }
 
@@ -46,8 +41,7 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
       });
 
       try {
-        final authRepository = ref.read(authRepositoryProvider);
-        final currentUser = await authRepository.getCurrentUser();
+        final currentUser = await ref.read(currentUserProvider.future);
 
         if (currentUser == null) {
           throw Exception('User not authenticated');
@@ -59,21 +53,21 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
           make: _makeController.text.trim(),
           model: _modelController.text.trim(),
           licensePlate: _licensePlateController.text.trim(),
-          registrationNumber: _registrationNumberController.text.trim(),
+          registrationNumber: _licensePlateController.text.trim(),
           year: int.parse(_yearController.text),
-          odometer: double.parse(_odometerController.text),
-          fuelType: _selectedFuelType,
-          tankCapacity: double.parse(_tankCapacityController.text),
+          odometer: 0,
+          fuelType: 'Diesel',
+          tankCapacity: 60,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         );
 
-        final vehicleRepository = ref.read(vehicleRepositoryProvider);
-        await vehicleRepository.addVehicle(vehicle);
+        final addVehicleUseCase = ref.read(addVehicleUseCaseProvider);
+        await addVehicleUseCase.execute(vehicle);
 
         if (mounted) {
           SuccessSnackbar.show(context, 'Vehicle added successfully');
-          Navigator.pop(context);
+          context.pop();
         }
       } catch (e) {
         if (mounted) {
@@ -128,12 +122,6 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
               ),
               const SizedBox(height: 16),
               AppTextFormField(
-                labelText: 'Registration Number',
-                controller: _registrationNumberController,
-                validator: Validators.validateVehicleName,
-              ),
-              const SizedBox(height: 16),
-              AppTextFormField(
                 labelText: 'Year',
                 hintText: '2023',
                 controller: _yearController,
@@ -141,54 +129,6 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Year is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedFuelType,
-                decoration: InputDecoration(
-                  labelText: 'Fuel Type',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                items: ['Diesel', 'Gasoline', 'Hybrid', 'Electric']
-                    .map((type) => DropdownMenuItem(
-                          value: type,
-                          child: Text(type),
-                        ))
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _selectedFuelType = value;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              AppTextFormField(
-                labelText: 'Odometer (km)',
-                hintText: '0',
-                controller: _odometerController,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Odometer is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              AppTextFormField(
-                labelText: 'Tank Capacity (liters)',
-                controller: _tankCapacityController,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Tank capacity is required';
                   }
                   return null;
                 },

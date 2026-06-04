@@ -4,6 +4,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../features/maintenance/domain/entities/maintenance.dart';
 import '../../../../shared/providers/providers.dart';
+import '../../../../shared/providers/features_providers.dart';
+import '../../../../shared/providers/usecase_providers.dart';
 import '../../../../shared/widgets/custom_widgets.dart';
 
 class AddMaintenanceScreen extends ConsumerStatefulWidget {
@@ -25,19 +27,10 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
   final _odometerController = TextEditingController();
   final _notesController = TextEditingController();
 
-  String _selectedCategory = 'General';
+  String? _selectedCategoryId;
   MaintenanceStatus _selectedStatus = MaintenanceStatus.pending;
   DateTime _selectedDate = DateTime.now();
   bool _isLoading = false;
-
-  final _categories = const [
-    'General',
-    'Oil Change',
-    'Tires',
-    'Brakes',
-    'Engine',
-    'Electrical',
-  ];
 
   @override
   void dispose() {
@@ -65,14 +58,17 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
 
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedCategoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a category')));
+      return;
+    }
 
     setState(() {
       _isLoading = true;
     });
 
     try {
-      final authRepository = ref.read(authRepositoryProvider);
-      final currentUser = await authRepository.getCurrentUser();
+      final currentUser = await ref.read(currentUserProvider.future);
       if (currentUser == null) {
         throw Exception('User not authenticated');
       }
@@ -84,7 +80,7 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
         id: const Uuid().v4(),
         userId: currentUser.id,
         vehicleId: widget.vehicleId,
-        categoryId: _selectedCategory,
+        categoryId: _selectedCategoryId!,
         description: _descriptionController.text.trim(),
         cost: cost,
         odometer: odometer,
@@ -95,8 +91,8 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
         updatedAt: DateTime.now(),
       );
 
-      final repository = ref.read(maintenanceRepositoryProvider);
-      await repository.addMaintenance(maintenance);
+      final addMaintenanceUseCase = ref.read(addMaintenanceUseCaseProvider);
+      await addMaintenanceUseCase.execute(maintenance);
 
       if (mounted) {
         SuccessSnackbar.show(context, 'Maintenance added successfully');
@@ -123,6 +119,10 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authStateProvider);
+    final userId = authState.asData?.value?.id ?? '';
+    final categoriesAsync = ref.watch(maintenanceCategoriesProvider(userId));
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Add Maintenance'),
@@ -133,25 +133,34 @@ class _AddMaintenanceScreenState extends ConsumerState<AddMaintenanceScreen> {
           key: _formKey,
           child: Column(
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: _selectedCategory,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  border: OutlineInputBorder(),
-                ),
-                items: _categories
-                    .map((category) => DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        ))
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _selectedCategory = value;
-                    });
+              categoriesAsync.when(
+                data: (categories) {
+                  if (_selectedCategoryId == null && categories.isNotEmpty) {
+                    _selectedCategoryId = categories.first.id;
                   }
+                  return DropdownButtonFormField<String>(
+                    initialValue: _selectedCategoryId,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: categories
+                        .map((category) => DropdownMenuItem(
+                              value: category.id,
+                              child: Text(category.name),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _selectedCategoryId = value;
+                        });
+                      }
+                    },
+                  );
                 },
+                loading: () => const CircularProgressIndicator(),
+                error: (error, _) => Text('Error loading categories: $error'),
               ),
               const SizedBox(height: 16),
               TextFormField(

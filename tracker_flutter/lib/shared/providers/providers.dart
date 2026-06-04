@@ -13,6 +13,8 @@ import '../../features/fuel_entries/data/datasources/firebase_fuel_entry_reposit
 import '../../features/fuel_entries/domain/repositories/fuel_entry_repository.dart';
 import '../../features/maintenance/data/datasources/firebase_maintenance_repository.dart';
 import '../../features/maintenance/domain/repositories/maintenance_repository.dart';
+import '../../features/maintenance/data/datasources/category_remote_datasource.dart';
+import '../../core/network/dio_client.dart';
 
 // Firebase instances
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
@@ -47,9 +49,14 @@ final fuelEntryRepositoryProvider = Provider<FuelEntryRepository>((ref) {
   );
 });
 
+final categoryRemoteDataSourceProvider = Provider<CategoryRemoteDataSource>((ref) {
+  return DioCategoryRemoteDataSource(ref.watch(dioProvider));
+});
+
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>((ref) {
   return FirebaseMaintenanceRepository(
     firestore: ref.watch(firebaseFirestoreProvider),
+    remoteDataSource: ref.watch(categoryRemoteDataSourceProvider),
   );
 });
 

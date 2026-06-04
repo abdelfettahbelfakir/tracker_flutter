@@ -2,14 +2,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/entities/maintenance.dart';
 import '../../domain/repositories/maintenance_repository.dart';
+import 'category_remote_datasource.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/constants/app_constants.dart';
 
 class FirebaseMaintenanceRepository implements MaintenanceRepository {
   final FirebaseFirestore _firestore;
+  final CategoryRemoteDataSource _remoteDataSource;
 
-  FirebaseMaintenanceRepository({required FirebaseFirestore firestore})
-      : _firestore = firestore;
+  FirebaseMaintenanceRepository({
+    required FirebaseFirestore firestore,
+    required CategoryRemoteDataSource remoteDataSource,
+  })  : _firestore = firestore,
+        _remoteDataSource = remoteDataSource;
 
   @override
   Future<List<Maintenance>> getMaintenances(String vehicleId) async {
@@ -167,6 +172,11 @@ class FirebaseMaintenanceRepository implements MaintenanceRepository {
       Logger.error('Error deleting maintenance: $e');
       throw Exception('Failed to delete maintenance');
     }
+  }
+
+  @override
+  Future<List<MaintenanceCategory>> getStandardCategories() async {
+    return _remoteDataSource.getStandardCategories();
   }
 
   @override
