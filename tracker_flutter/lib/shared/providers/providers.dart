@@ -16,6 +16,10 @@ import '../../features/maintenance/domain/repositories/maintenance_repository.da
 import '../../features/maintenance/data/datasources/category_remote_datasource.dart';
 import '../../core/network/dio_client.dart';
 
+import '../../features/vehicles/data/datasources/fake_vehicle_repository.dart';
+import '../../features/fuel_entries/data/datasources/fake_fuel_entry_repository.dart';
+import '../../features/maintenance/data/datasources/fake_maintenance_repository.dart';
+
 // Firebase instances
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
@@ -24,6 +28,11 @@ final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
 final firebaseFirestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
 });
+
+// Singleton fake repositories to preserve state across provider rebuilds
+final _fakeVehicleRepository = FakeVehicleRepository();
+final _fakeFuelEntryRepository = FakeFuelEntryRepository();
+final _fakeMaintenanceRepository = FakeMaintenanceRepository();
 
 // Repository providers
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -38,15 +47,21 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 final vehicleRepositoryProvider = Provider<VehicleRepository>((ref) {
-  return FirebaseVehicleRepository(
-    firestore: ref.watch(firebaseFirestoreProvider),
-  );
+  if (FirebaseConfig.isConfigured) {
+    return FirebaseVehicleRepository(
+      firestore: ref.watch(firebaseFirestoreProvider),
+    );
+  }
+  return _fakeVehicleRepository;
 });
 
 final fuelEntryRepositoryProvider = Provider<FuelEntryRepository>((ref) {
-  return FirebaseFuelEntryRepository(
-    firestore: ref.watch(firebaseFirestoreProvider),
-  );
+  if (FirebaseConfig.isConfigured) {
+    return FirebaseFuelEntryRepository(
+      firestore: ref.watch(firebaseFirestoreProvider),
+    );
+  }
+  return _fakeFuelEntryRepository;
 });
 
 final categoryRemoteDataSourceProvider = Provider<CategoryRemoteDataSource>((ref) {
@@ -54,10 +69,13 @@ final categoryRemoteDataSourceProvider = Provider<CategoryRemoteDataSource>((ref
 });
 
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>((ref) {
-  return FirebaseMaintenanceRepository(
-    firestore: ref.watch(firebaseFirestoreProvider),
-    remoteDataSource: ref.watch(categoryRemoteDataSourceProvider),
-  );
+  if (FirebaseConfig.isConfigured) {
+    return FirebaseMaintenanceRepository(
+      firestore: ref.watch(firebaseFirestoreProvider),
+      remoteDataSource: ref.watch(categoryRemoteDataSourceProvider),
+    );
+  }
+  return _fakeMaintenanceRepository;
 });
 
 // Auth state provider
